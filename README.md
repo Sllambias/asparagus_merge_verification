@@ -90,11 +90,13 @@ What "consistent" means here:
    `PRETRAINED_CKPT` and `PRIMUS_CKPT` default to the two checkpoints in `VERIFY_ROOT`.
 3. Make one Python environment and use it at every step. Each job writes `pip_freeze.txt`, and `compare_steps` says
    when two steps ran with different packages. Install the dependencies of the newest step, then remove asparagus
-   itself, because every job imports asparagus from the exported code:
+   itself, because every job imports asparagus from the exported code. The jobs use the conda environment `asparagus`.
+   If that is also the environment you develop in, these commands replace its packages and remove its asparagus. To
+   avoid that, make a separate environment and set `VERIFY_ACTIVATE` in `jobs/env.sh` to activate it:
 
    ```bash
    source jobs/env.sh
-   python -m venv ~/venv/asparagus_verify && source ~/venv/asparagus_verify/bin/activate   # or conda; set VERIFY_ACTIVATE
+   conda activate asparagus   # the environment every job activates (VERIFY_ACTIVATE in jobs/env.sh)
    pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124   # your cluster's CUDA
    git -C $PUBLIC_REPO fetch origin
    export_code env_source $PUBLIC_REPO origin/preterm-finetune
@@ -130,9 +132,8 @@ What "consistent" means here:
 Start every shell with `cd <this folder> && source jobs/env.sh && eval "$VERIFY_ACTIVATE"`. Jobs are submitted with
 Torque's `qsub` from this folder.
 
-- **Before the first job:** fill in the commented `##PBS` lines at the top of `jobs/fingerprint.sh` and
-  `jobs/training.sh` that your cluster needs (GPU queue, account or `group_list`, and the node feature that selects
-  H100s), and remove one `#` from each. Or pass the same options to `qsub` (`qsub -q ... -A ... -W group_list=...`).
+- **Account and site options:** `jobs/fingerprint.sh` and `jobs/training.sh` charge the account `seblla` (`#PBS -A`).
+  Pass any other option your cluster needs, such as a GPU queue or an H100 node feature, to `qsub` (`qsub -q ...`).
 - **Variables:** the scripts use `#PBS -V`, so variables set on the `qsub` line (`STEP=... CHECKS="..." qsub ...`) or
   exported in the shell reach the job.
 - **Logs:** each job writes its output to `logs/fingerprint_<job id>.out` or `logs/training_<job id>.out`.

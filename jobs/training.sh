@@ -8,18 +8,14 @@
 # check to run them side by side. -V passes these variables (and the *_OVERRIDES ones) from the qsub shell to the job.
 # The job writes its output to logs/training_<job id>.out. Torque's own asp_training.o<job id> in this folder only gets
 # scheduler messages, such as a walltime kill.
-# Site-specific lines: uncomment and fill in the ##PBS ones your cluster needs (queue, account, H100 node feature), or
-# pass them to qsub.
+# -A is the cluster account the job is charged to. Pass any other site options (queue, node feature) to qsub.
 #PBS -N asp_training
 #PBS -V
 #PBS -j oe
 #PBS -l nodes=1:ppn=16:gpus=1
 #PBS -l mem=128gb
 #PBS -l walltime=16:00:00
-##PBS -q <gpu queue>
-##PBS -A <account>
-##PBS -W group_list=<group>
-##PBS -l feature=<H100 node feature>
+#PBS -A seblla
 
 cd "${PBS_O_WORKDIR:-.}" || exit 1
 mkdir -p logs

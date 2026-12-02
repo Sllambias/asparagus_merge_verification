@@ -21,7 +21,7 @@ export PRIMUS_CKPT=${PRIMUS_CKPT:-$VERIFY_ROOT/fomo3M_Primus_B.ckpt}
 export ULTRADINO_CKPT=${ULTRADINO_CKPT:-}
 # Activates the Python environment inside each job. Use the same environment at every step. On a cluster with
 # environment modules, load them here too, for example "module load cuda/12.4 && source ...".
-export VERIFY_ACTIVATE=${VERIFY_ACTIVATE:-"source $HOME/venv/asparagus_verify/bin/activate"}
+export VERIFY_ACTIVATE=${VERIFY_ACTIVATE:-"source ~/.bashrc; conda activate asparagus"}
 # ----------------------------------------------------------------------------------------------------------------------
 
 export ASPARAGUS_MODELS=$VERIFY_WORK/models
