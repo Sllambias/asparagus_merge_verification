@@ -1,0 +1,40 @@
+# @package _global_
+# B3: BIG-FOMO's attentive probe on FOMO26 infarct over the frozen $PRETRAINED_CKPT ResEnc-B encoder, 3 short
+# deterministic epochs. Uses the recipe of projects/big_fomo/finetune/classification/30_20_50/resenc/b/cls011.yaml.
+# Runs at b0 (#117's head) and from s6 on.
+defaults:
+  - /projects/big_fomo/finetune/classification/30_20_50/resenc/b/cls011
+  - /hardware/h100@hardware
+  - _self_
+
+task: CLS002_FOMO26_Infarct
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+checkpoint_run_id:
+checkpoint_path: ${oc.env:PRETRAINED_CKPT}
+resume_training: False
+
+data:
+  train_split: split_80_10_10
+  test_split: TEST_80_10_10
+  fold: 0
+
+training:
+  epochs: 3
+  limit_train_batches: 30
+  limit_val_batches: 10
+  seed: 1
+
+hardware:
+  compile_mode:
+
+lightning:
+  _trainer:
+    deterministic: warn
+    benchmark: false
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 10
+  log_to_stdout: True

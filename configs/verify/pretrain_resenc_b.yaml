@@ -1,0 +1,51 @@
+# @package _global_
+# ResEnc-B MAE pretraining on PT050_PPMI with the recipe of projects/datapaper/pretrain/resenc_12m_amaes.yaml, cut to
+# about 3 H100 hours. Every value whose default the merge stack changes is pinned, so this config gives the same run at
+# every step.
+defaults:
+  - /default_pretrain
+  - /model/resenc_unet_b@model
+  - /hardware/h100@hardware
+  - _self_
+
+task: PT050_PPMI
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+checkpoint_run_id:
+resume_training: False
+
+model:
+  use_skip_connections: False
+  pretrain_optim: AdamW
+  pretrain_lr: 1e-4
+  weight_decay: 3e-5
+  adamw_eps: 1e-8
+  ckpt_every_n_epoch: 1
+
+data:
+  train_split: split_99_01_00
+  fold: 0
+
+training:
+  epochs: 20
+  batch_size: 8
+  accumulate_grad_batches: 1
+  patch_size: [160, 160, 160]
+  train_batches_per_epoch_per_device: 500
+  val_batches_per_epoch_per_device: 50
+  warmup_epochs: 2
+  decoder_warmup_epochs: 0
+  check_val_every_n_epoch: 1
+  mask_ratio: 0.6
+  rec_loss_masked_only: False
+  seed: ${oc.decode:${oc.env:VERIFY_SEED,1}}
+
+transforms:
+  masking: True
+  normalize: True
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 25
+  log_to_stdout: True

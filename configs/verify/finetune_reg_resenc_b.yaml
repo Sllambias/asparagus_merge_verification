@@ -1,0 +1,48 @@
+# @package _global_
+# ResEnc-B regression finetune on FOMO26 brain age (T1), about 1.5 H100 hours. Uses asp_finetune_reg, which exists at
+# every step. The pretrained encoder comes from $PRETRAINED_CKPT. The learning rate is #117's default_finetune_reg
+# value. The public steps have none there, so it is pinned with the other values the merge stack changes.
+defaults:
+  - /default_finetune_reg@
+  - /model/resenc_unet_b_clsreg@model
+  - /hardware/h100@hardware
+  - _self_
+
+task: REGR002_FOMO26_BrainAge
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+checkpoint_run_id:
+checkpoint_path: ${oc.env:PRETRAINED_CKPT}
+test_checkpoint: last
+resume_training: False
+
+model:
+  finetune_optim: AdamW
+  finetune_lr: 3e-5
+  weight_decay: 3e-5
+  adamw_eps: 1e-8
+  layer_decay:
+  ckpt_every_n_epoch: 5
+
+data:
+  train_split: split_80_10_10
+  test_split: TEST_80_10_10
+  fold: 0
+
+training:
+  epochs: 50
+  batch_size: 2
+  warmup_epochs: 5
+  limit_train_batches: 250
+  limit_val_batches: 50
+  target_size: [128, 128, 128]
+  check_val_every_n_epoch: 5
+  accumulate_grad_batches: 1
+  load_decoder: True
+  seed: ${oc.decode:${oc.env:VERIFY_SEED,1}}
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 25
+  log_to_stdout: True

@@ -1,0 +1,40 @@
+# @package _global_
+# Optional, only where PT400_DeepFetalV1 is: 120 deterministic steps of projects/DF/pretrain/UltraDinoV2_2D.yaml.
+# Covers #29's DINOv2 optimizer and EMA changes and #33's masked_vit().
+defaults:
+  - /projects/DF/pretrain/UltraDinoV2_2D
+  - /hardware/h100@hardware
+  - _self_
+
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+resume_training: False
+
+model:
+  ckpt_every_n_epoch: 1
+
+training:
+  epochs: 4
+  train_batches_per_epoch_per_device: 30
+  warmup_epochs: 1
+  teacher_temp_warmup_epochs: 1
+  # DINOv2 has no validation, so this makes every version save last.ckpt at the end of each epoch
+  check_val_every_n_epoch: 1
+  seed: 1
+
+transforms:
+  masking: False
+
+hardware:
+  compile_mode:
+
+lightning:
+  _trainer:
+    deterministic: warn
+    benchmark: false
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 5
+  log_to_stdout: True

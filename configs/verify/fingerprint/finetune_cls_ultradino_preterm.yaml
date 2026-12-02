@@ -1,0 +1,41 @@
+# @package _global_
+# Optional, only where CLS400_Preterm_P1_img_v7 is, and only from step s4 (#33) on: 240 deterministic steps of
+# projects/DF/finetune/UltraDinoV2_preterm_P1_img_v7.yaml from $ULTRADINO_CKPT. At s6 this measures the move to
+# #117's layer-wise LR decay builder.
+defaults:
+  - /projects/DF/finetune/UltraDinoV2_preterm_P1_img_v7
+  - /hardware/h100@hardware
+  - _self_
+
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+checkpoint_run_id:
+checkpoint_path: ${oc.env:ULTRADINO_CKPT}
+test_checkpoint: last
+resume_training: False
+
+model:
+  ckpt_every_n_epoch: 1
+
+training:
+  epochs: 6
+  decoder_warmup_epochs: 2
+  warmup_epochs: 2
+  limit_train_batches: 40
+  limit_val_batches: 10
+  check_val_every_n_epoch: 1
+  seed: 1
+
+hardware:
+  compile_mode:
+
+lightning:
+  _trainer:
+    deterministic: warn
+    benchmark: false
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 5
+  log_to_stdout: True

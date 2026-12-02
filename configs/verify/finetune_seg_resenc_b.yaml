@@ -1,0 +1,51 @@
+# @package _global_
+# ResEnc-B segmentation finetune on FOMO26 meningioma (FLAIR + DWI, so the 1-channel pretrained stem is repeated), cut
+# to about 2 H100 hours. Uses the recipe of projects/big_fomo/finetune/segmentation/full/resenc/b/isles.yaml with the
+# values the merge stack changes the defaults of pinned. The pretrained encoder comes from $PRETRAINED_CKPT.
+defaults:
+  - /core/base@
+  - /default_finetune_seg@
+  - /model/resenc_unet_b@model
+  - /hardware/h100@hardware
+  - _self_
+
+task: SEG009_FOMO26_Meningioma
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+checkpoint_run_id:
+checkpoint_path: ${oc.env:PRETRAINED_CKPT}
+test_checkpoint: last
+resume_training: False
+
+model:
+  finetune_optim: AdamW
+  finetune_lr: 1e-3
+  weight_decay: 3e-5
+  adamw_eps: 1e-8
+  layer_decay:
+  ckpt_every_n_epoch: 5
+
+data:
+  train_split: split_80_10_10
+  test_split: TEST_80_10_10
+  fold: 0
+
+training:
+  epochs: 50
+  batch_size: 2
+  warmup_epochs: 5
+  decoder_warmup_epochs: 5
+  train_batches_per_epoch_per_device: 250
+  val_batches_per_epoch_per_device: 50
+  patch_size: [160, 160, 160]
+  check_val_every_n_epoch: 5
+  accumulate_grad_batches: 1
+  load_decoder: False
+  repeat_stem_weights: True
+  seed: ${oc.decode:${oc.env:VERIFY_SEED,1}}
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 25
+  log_to_stdout: True

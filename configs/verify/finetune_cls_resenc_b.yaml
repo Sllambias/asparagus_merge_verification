@@ -1,0 +1,50 @@
+# @package _global_
+# ResEnc-B classification finetune on FOMO26 infarct (FLAIR + ADC + DWI, infarct or not), about 1 H100 hour. Uses
+# asp_finetune_cls, which exists at every step (BIG-FOMO's attentive probe only exists after #117). The pretrained
+# encoder comes from $PRETRAINED_CKPT.
+defaults:
+  - /default_finetune_cls@
+  - /model/resenc_unet_b_clsreg@model
+  - /hardware/h100@hardware
+  - _self_
+
+task: CLS002_FOMO26_Infarct
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+checkpoint_run_id:
+checkpoint_path: ${oc.env:PRETRAINED_CKPT}
+test_checkpoint: last
+resume_training: False
+
+model:
+  finetune_optim: AdamW
+  finetune_lr: 1e-3
+  weight_decay: 3e-5
+  adamw_eps: 1e-8
+  layer_decay:
+  ckpt_every_n_epoch: 5
+
+data:
+  train_split: split_80_10_10
+  test_split: TEST_80_10_10
+  fold: 0
+
+training:
+  epochs: 50
+  batch_size: 2
+  warmup_epochs: 10
+  decoder_warmup_epochs: 0
+  limit_train_batches: 250
+  limit_val_batches: 50
+  target_size: [128, 128, 128]
+  check_val_every_n_epoch: 5
+  accumulate_grad_batches: 1
+  load_decoder: True
+  repeat_stem_weights: True
+  seed: ${oc.decode:${oc.env:VERIFY_SEED,1}}
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 25
+  log_to_stdout: True

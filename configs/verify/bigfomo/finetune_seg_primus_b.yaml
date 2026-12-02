@@ -1,0 +1,32 @@
+# @package _global_
+# B2: 90 deterministic steps of verify/finetune_seg_primus_b (FOMO26 meningioma from the FOMO3M Primus-B MAE in
+# $PRIMUS_CKPT), through warmup and cosine, then the full sliding-window test on TEST_80_10_10. Runs at b0 (#117's
+# head) and from s6 on.
+defaults:
+  - /verify/finetune_seg_primus_b
+  - _self_
+
+model:
+  ckpt_every_n_epoch: 1
+
+training:
+  epochs: 3
+  warmup_epochs: 1
+  train_batches_per_epoch_per_device: 30
+  val_batches_per_epoch_per_device: 5
+  check_val_every_n_epoch: 1
+  seed: 1
+
+hardware:
+  compile_mode:
+
+# Warn, not strict: the cross-entropy (nll_loss2d) has no deterministic CUDA kernel, so strict mode stops the run.
+# check_B2 sets TIMM_FUSED_ATTN=0 instead, because the Flash attention backward is not deterministic in warn mode.
+# nll_loss2d only changes the last bits of the logged loss, not the gradients.
+lightning:
+  _trainer:
+    deterministic: warn
+    benchmark: false
+
+logger:
+  log_every_n_steps: 5

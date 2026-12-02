@@ -1,0 +1,41 @@
+# @package _global_
+# B1: BIG-FOMO's Primus-B MAE recipe on PT050_PPMI for 100 deterministic steps. Earlier public steps have no PrimusMAE,
+# so this runs at b0 (#117's head) and from s6 on.
+defaults:
+  - /projects/big_fomo/pretrain/primus/12M/primus_b
+  - /hardware/h100@hardware
+  - _self_
+
+task: PT050_PPMI
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+checkpoint_run_id:
+resume_training: False
+
+data:
+  train_split: split_99_01_00
+  fold: 0
+
+training:
+  epochs: 2
+  train_batches_per_epoch_per_device: 50
+  val_batches_per_epoch_per_device: 5
+  warmup_epochs: 1
+  check_val_every_n_epoch: 1
+  seed: 1
+
+hardware:
+  compile_mode:
+
+# Strict, not warn: in warn mode the Flash attention backward keeps its atomic adds, and two runs differ. Strict mode
+# makes PyTorch use its deterministic Flash backward. No op in B1 lacks a deterministic kernel.
+lightning:
+  _trainer:
+    deterministic: true
+    benchmark: false
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 5
+  log_to_stdout: True

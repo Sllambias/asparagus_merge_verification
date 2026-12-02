@@ -1,0 +1,57 @@
+# @package _global_
+# B5: Primus-B regression finetune on FOMO26 brain age (T1) from the FOMO3M Primus-B MAE in $PRIMUS_CKPT, 90
+# deterministic steps, then the test on TEST_80_10_10. BIG-FOMO has no regression recipe, so this is
+# default_finetune_reg with the Primus-B model. target_size is the 160^3 the checkpoint was pretrained at, because
+# asp_finetune_reg does not resize position embeddings. Runs at b0 (#117's head) and from s6 on.
+defaults:
+  - /default_finetune_reg@
+  - /model/primus_b@model
+  - /hardware/h100@hardware
+  - _self_
+
+task: REGR002_FOMO26_BrainAge
+root: verify
+stem: ${oc.env:VERIFY_STEP}
+checkpoint_run_id:
+checkpoint_path: ${oc.env:PRIMUS_CKPT}
+test_checkpoint: last
+resume_training: False
+
+model:
+  finetune_optim: AdamW
+  finetune_lr: 3e-5
+  layer_decay:
+  ckpt_every_n_epoch: 1
+
+data:
+  train_split: split_80_10_10
+  test_split: TEST_80_10_10
+  fold: 0
+
+training:
+  epochs: 3
+  batch_size: 2
+  warmup_epochs: 1
+  limit_train_batches: 30
+  limit_val_batches: 10
+  target_size: [160, 160, 160]
+  check_val_every_n_epoch: 1
+  accumulate_grad_batches: 1
+  load_decoder: False
+  seed: 1
+
+hardware:
+  compile_mode:
+
+# Strict, not warn: in warn mode the Flash attention backward keeps its atomic adds, and two runs differ. Strict mode
+# makes PyTorch use its deterministic Flash backward. No op in B5 lacks a deterministic kernel.
+lightning:
+  _trainer:
+    deterministic: true
+    benchmark: false
+
+logger:
+  wandb_logging: False
+  mlflow_logging: False
+  log_every_n_steps: 5
+  log_to_stdout: True

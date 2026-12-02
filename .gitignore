@@ -1,0 +1,6 @@
+# The FOMO3M checkpoints are copied into this folder separately (see the README setup)
+*.ckpt
+# Job output
+logs/
+__pycache__/
+.ruff_cache/

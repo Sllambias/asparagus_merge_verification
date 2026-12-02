@@ -1,0 +1,24 @@
+# @package _global_
+# 200 deterministic steps of verify/pretrain_resenc_b. Eager mode and deterministic kernels, so two runs of one commit
+# match and a refactor that changes nothing gives the same losses and weights.
+defaults:
+  - /verify/pretrain_resenc_b
+  - _self_
+
+training:
+  epochs: 5
+  train_batches_per_epoch_per_device: 40
+  val_batches_per_epoch_per_device: 10
+  warmup_epochs: 1
+  seed: 1
+
+hardware:
+  compile_mode:
+
+lightning:
+  _trainer:
+    deterministic: warn
+    benchmark: false
+
+logger:
+  log_every_n_steps: 5
