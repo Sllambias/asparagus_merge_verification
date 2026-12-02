@@ -1,6 +1,6 @@
 # @package _global_
-# R5: Primus-B segmentation finetune on FOMO26 meningioma (FLAIR + DWI) from the FOMO3M Primus-B MAE in $PRIMUS_CKPT,
-# cut to about 2 H100 hours, then the full test. Uses BIG-FOMO's recipe
+# R5: Primus-B segmentation finetune on ISLES22 stroke lesions (ADC + DWI) from the FOMO3M Primus-B MAE in
+# $PRIMUS_CKPT, cut to about 2 H100 hours, then the full test. Uses BIG-FOMO's recipe for this task and split
 # (projects/big_fomo/finetune/segmentation/full/primus/b/isles.yaml: segdec decoder, late fusion of the modalities).
 # Only #117's code can load the checkpoint, so this runs at b0 (#117's head) and from s6 on.
 defaults:
@@ -8,7 +8,7 @@ defaults:
   - /hardware/h100@hardware
   - _self_
 
-task: SEG009_FOMO26_Meningioma
+task: SEG003_ISLES22_ADCDWI
 root: verify
 stem: ${oc.env:VERIFY_STEP}
 checkpoint_run_id:
@@ -21,8 +21,8 @@ model:
   ckpt_every_n_epoch: 5
 
 data:
-  train_split: split_80_10_10
-  test_split: TEST_80_10_10
+  train_split: split_40_10_50
+  test_split: TEST_40_10_50
   fold: 0
 
 training:

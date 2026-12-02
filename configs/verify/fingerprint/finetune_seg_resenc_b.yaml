@@ -1,6 +1,6 @@
 # @package _global_
 # 240 deterministic steps of verify/finetune_seg_resenc_b, through all three LR phases (decoder warmup, joint warmup,
-# cosine), then the full sliding-window test on TEST_80_10_10.
+# cosine), then the full sliding-window test on TEST_40_10_50.
 defaults:
   - /verify/finetune_seg_resenc_b
   - _self_

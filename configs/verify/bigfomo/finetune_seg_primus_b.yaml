@@ -1,6 +1,6 @@
 # @package _global_
-# B2: 90 deterministic steps of verify/finetune_seg_primus_b (FOMO26 meningioma from the FOMO3M Primus-B MAE in
-# $PRIMUS_CKPT), through warmup and cosine, then the full sliding-window test on TEST_80_10_10. Runs at b0 (#117's
+# B2: 90 deterministic steps of verify/finetune_seg_primus_b (ISLES22 stroke lesions from the FOMO3M Primus-B MAE in
+# $PRIMUS_CKPT), through warmup and cosine, then the full sliding-window test on TEST_40_10_50. Runs at b0 (#117's
 # head) and from s6 on.
 defaults:
   - /verify/finetune_seg_primus_b

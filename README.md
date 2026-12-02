@@ -8,7 +8,9 @@ The merges, in this order:
 
 After each merge, the same configs train and test on real data on one H100. Their losses, weights and test predictions are
 compared with the previous step and with today's `main`. Pretraining runs on PT050_PPMI. The downstream checks
-segment FOMO26 meningioma (SEG009), classify FOMO26 infarct (CLS002) and regress FOMO26 brain age (REGR002).
+segment ISLES22 stroke lesions (SEG003, ADC + DWI), classify FOMO26 infarct (CLS002) and regress FOMO26 brain age
+(REGR002). Segmentation used FOMO26 meningioma (SEG009) at first, but with these recipes its test dice stayed 0 at s0,
+so it could not show a change.
 
 Finetuning starts from two MAE checkpoints pretrained on FOMO3M (781k steps each), kept in this folder but not in git
 (see the setup):
@@ -38,25 +40,25 @@ difference between steps comes from the code.
 | Check | Runs | Data | H100 time (estimate) | Steps |
 |---|---|---|---|---|
 | F1 | ResEnc-B MAE pretraining, 200 steps | PT050_PPMI | 15 min | all |
-| F2 | ResEnc-B segmentation from `$PRETRAINED_CKPT`, 240 steps, then the full sliding-window test | SEG009_FOMO26_Meningioma (FLAIR + DWI) | 40 min | all |
+| F2 | ResEnc-B segmentation from `$PRETRAINED_CKPT`, 240 steps, then the full sliding-window test | SEG003_ISLES22_ADCDWI (ADC + DWI) | 40 min | all |
 | F3 | ResEnc-B classification from `$PRETRAINED_CKPT`, 240 steps, then the test | CLS002_FOMO26_Infarct (FLAIR + ADC + DWI) | 15 min | all |
 | F4 | ResEnc-B regression from `$PRETRAINED_CKPT`, 240 steps, then the test | REGR002_FOMO26_BrainAge (T1) | 15 min | all |
 | F5 | `test_seg` and `test_cls` on the F2, F3 and F4 checkpoints trained at s0, with this step's code | as F2–F4 | 25 min | all |
 | T | `ruff check` and every test file of the repo, one at a time, with empty data folders | synthetic | 15 min | all |
-| R1 | ResEnc-B MAE pretraining, 10k steps, compiled | PT050_PPMI | 3 h | s0 (2 seeds), s2, s6 |
-| R2 | Meningioma segmentation, 50 epochs of 250 steps, then the test | SEG009_FOMO26_Meningioma | 2.5 h | s0 (2 seeds), s2, s6 |
-| R3 | Infarct classification, 50 epochs of 250 steps, then the test | CLS002_FOMO26_Infarct | 1.5 h | s0 (2 seeds), s2, s6 |
-| R4 | Brain-age regression, 50 epochs of 250 steps, then the test | REGR002_FOMO26_BrainAge | 1.5 h | s0 (2 seeds), s2, s6 |
-| R5 | Primus-B meningioma segmentation from `$PRIMUS_CKPT` (BIG-FOMO recipe), 40 epochs of 250 steps, compiled, then the test | SEG009_FOMO26_Meningioma | 2 h | b0 (2 seeds), s6 |
+| R1 | ResEnc-B MAE pretraining, 10k steps, compiled | PT050_PPMI | 3 h | s0 (4 seeds), s2, s6 |
+| R2 | Stroke lesion segmentation, 50 epochs of 250 steps, then the test | SEG003_ISLES22_ADCDWI | 2.5 h | s0 (4 seeds), s2, s6 |
+| R3 | Infarct classification, 50 epochs of 250 steps, then the test | CLS002_FOMO26_Infarct | 1.5 h | s0 (4 seeds), s2, s6 |
+| R4 | Brain-age regression, 50 epochs of 250 steps, then the test | REGR002_FOMO26_BrainAge | 1.5 h | s0 (4 seeds), s2, s6 |
+| R5 | Primus-B stroke lesion segmentation from `$PRIMUS_CKPT` (BIG-FOMO recipe), 40 epochs of 250 steps, compiled, then the test | SEG003_ISLES22_ADCDWI | 2 h | b0 (4 seeds), s6 |
 | D1 | UltraDinoV2_2D DINOv2 pretraining, 120 steps | PT400_DeepFetalV1 | 15 min | optional, where the data is |
 | D2 | UltraDino preterm finetune from `$ULTRADINO_CKPT`, 240 steps, then the test | CLS400_Preterm_P1_img_v7 | 20 min | optional, s4 and s6 |
 | B1 | Primus-B MAE pretraining (BIG-FOMO recipe), 100 steps | PT050_PPMI | 10 min | b0 (twice), s6, s7 |
-| B2 | Primus-B meningioma segmentation from `$PRIMUS_CKPT`, 90 steps, then the full test | SEG009_FOMO26_Meningioma | 30 min | b0 (twice), s6, s7 |
+| B2 | Primus-B stroke lesion segmentation from `$PRIMUS_CKPT`, 90 steps, then the full test | SEG003_ISLES22_ADCDWI | 30 min | b0 (twice), s6, s7 |
 | B3 | Attentive probe over the frozen ResEnc-B encoder of `$PRETRAINED_CKPT` | CLS002_FOMO26_Infarct | 10 min | b0 (twice), s6, s7 |
 | B4 | Attentive probe over the frozen Primus-B encoder of `$PRIMUS_CKPT` | CLS002_FOMO26_Infarct | 10 min | b0 (twice), s6, s7 |
 | B5 | Primus-B brain-age regression from `$PRIMUS_CKPT`, 90 steps, then the test | REGR002_FOMO26_BrainAge | 15 min | b0 (twice), s6, s7 |
 
-The first s0 jobs give the real times (`Epoch Time` in each run's `<script>.log`). In total, about 60 H100 hours.
+The first s0 jobs give the real times (`Epoch Time` in each run's `<script>.log`). In total, about 80 H100 hours.
 
 What "consistent" means here:
 
@@ -67,9 +69,11 @@ What "consistent" means here:
   identical runs can differ in its last bits. Its gradient doesn't, so the weights still match exactly.
 - **Inference (F5):** the checkpoints trained at s0, tested with each step's code. This catches changes in loading,
   transforms and sliding-window inference, including old checkpoints going through #117's code.
-- **Training (R):** production settings (`torch.compile`, and `cudnn.benchmark` from #29 on). Two seeds at s0 give a noise
-  band. The final losses and test metrics at s2 and s6 must fall inside it.
-- **BIG-FOMO (B, R5):** the same idea, with #117's head (b0) as the reference: two fingerprint runs and two R5 seeds
+- **Training (R):** production settings (`torch.compile`, and `cudnn.benchmark` from #29 on). Four seeds at s0 give a
+  noise band. The final losses and test metrics at s2 and s6 must fall inside it. With only two seeds, a run from the
+  same distribution lands outside about one time in three, because two seeds that happen to agree make a narrow band.
+  With four, it is about one time in twenty.
+- **BIG-FOMO (B, R5):** the same idea, with #117's head (b0) as the reference: two fingerprint runs and four R5 seeds
   there, then s6 against them.
 
 ## One-time setup on the HPC
@@ -113,15 +117,17 @@ What "consistent" means here:
    ```bash
    source jobs/env.sh
    ls $ASPARAGUS_DATA/PT050_PPMI/split_99_01_00.json \
-      $ASPARAGUS_DATA/{SEG009_FOMO26_Meningioma,CLS002_FOMO26_Infarct,REGR002_FOMO26_BrainAge}/{split,TEST}_80_10_10.json \
-      $ASPARAGUS_RAW_LABELS/SEG009_FOMO26_Meningioma $PRETRAINED_CKPT $PRIMUS_CKPT
+      $ASPARAGUS_DATA/SEG003_ISLES22_ADCDWI/{split,TEST}_40_10_50.json \
+      $ASPARAGUS_DATA/{CLS002_FOMO26_Infarct,REGR002_FOMO26_BrainAge}/{split,TEST}_80_10_10.json \
+      $ASPARAGUS_RAW_LABELS/SEG003_ISLES22_ADCDWI $PRETRAINED_CKPT $PRIMUS_CKPT
    ```
 
    The FOMO26 names and splits are the ones asparagus_preprocessing writes (`CLS002_FOMO26_Infarct` with a capital I,
-   `split_80_10_10`). If a task or split has another name on your cluster, override it for every check that uses it.
+   `split_80_10_10`). ISLES22 uses BIG-FOMO's `split_40_10_50`, as its recipes do. If a task or split has another name
+   on your cluster, override it for every check that uses it.
    Keep the override the same at every step:
    - PT050_PPMI: F1, R1, B1;
-   - meningioma: F2, R2, R5, B2;
+   - ISLES22: F2, R2, R5, B2;
    - infarct: F3, R3, B3, B4;
    - brain age: F4, R4, B5.
 
@@ -157,8 +163,7 @@ export_code s0_main $PUBLIC_REPO origin/main
 resolve_step s0_main
 s0a=$(STEP=s0_main_a qsub jobs/fingerprint.sh)
 STEP=s0_main_b qsub -W depend=afterany:$s0a jobs/fingerprint.sh
-STEP=s0_main SEED=1 qsub jobs/training.sh
-STEP=s0_main SEED=2 qsub jobs/training.sh
+for seed in 1 2 3 4; do STEP=s0_main SEED=$seed qsub jobs/training.sh; done
 ```
 
 Add `CHECKS="F1 F2 F3 F4 F5 T D1"` to both fingerprint jobs if PT400 is on this cluster. `s0_main_b` waits for
@@ -195,8 +200,7 @@ export_code b0_bigfomo $INTERNAL_REPO origin/big_fomo
 resolve_step b0_bigfomo
 STEP=b0_bigfomo_a CHECKS="T B1 B2 B3 B4 B5" qsub jobs/fingerprint.sh
 STEP=b0_bigfomo_b CHECKS="B1 B2 B3 B4 B5" qsub jobs/fingerprint.sh
-STEP=b0_bigfomo SEED=1 CHECKS=R5 qsub jobs/training.sh
-STEP=b0_bigfomo SEED=2 CHECKS=R5 qsub jobs/training.sh
+for seed in 1 2 3 4; do STEP=b0_bigfomo SEED=$seed CHECKS=R5 qsub jobs/training.sh; done
 # when they finish:
 compare_steps b0_bigfomo_a b0_bigfomo_b
 grep -E "^INFO: (Succesfully transferred|Not in old dict)" logs/fingerprint_<job number of b0_bigfomo_a>.out
@@ -273,20 +277,22 @@ STEP=s2_speedups qsub jobs/fingerprint.sh
 STEP=s2_speedups SEED=1 qsub jobs/training.sh
 # when they finish:
 compare_steps s1_simplify s2_speedups ${FP_RTOL:+--rtol $FP_RTOL}
-for check in R1 R2 R3 R4; do band_check $check s2_speedups_seed1 s0_main_seed1 s0_main_seed2; done
+for check in R1 R2 R3 R4; do band_check $check s2_speedups_seed1 s0_main_seed{1,2,3,4}; done
 python compare_runs.py pair $VERIFY_WORK/results/s0_main_seed1/R1 $VERIFY_WORK/results/s2_speedups_seed1/R1 | grep 'Epoch time'
 ```
 
 - **Config diff:** `lightning._trainer.benchmark: true` in the R configs only. The fingerprints pin it to false.
 - **Pass:**
   - F1, F3 and F4 are identical.
-  - In F2, the losses and all weights are identical. `val/dice` can differ, because #29 computes it once per epoch
-    instead of averaging batches. The per-case test values can differ by up to about 1e-3, because sliding-window
-    inference now runs 4 patches per batch. Check those with
-    `python compare_runs.py pair .../s1_simplify/F2 .../s2_speedups/F2 --rtol 1e-3`.
+  - In F2, the losses and all weights are identical. `train/F1_1` and `val/F1_1` differ, because #29 computes F1 once
+    per epoch over all voxels instead of averaging batches. The dice rows are a per-patch average either way, so they
+    match. The per-case test values can differ by up to about 1e-3, because sliding-window inference now runs 4
+    patches per batch. Check those with `python compare_runs.py pair .../s1_simplify/F2 .../s2_speedups/F2 --rtol 1e-3`,
+    which still lists the two F1 rows as FAIL.
   - F5_seg behaves like F2's test. F5_cls and F5_reg are identical.
   - D1, if run, is close but not identical (#29's fused AdamW and merged parameter groups for DINOv2).
-  - R1–R4 are inside the s0 band, and the epoch time is lower.
+  - R1–R4 are inside the s0 band, and the epoch time is lower. R2's `train/F1_1` and `val/F1_1` don't count (see F2).
+    If another value is just outside, run seed 2 (`STEP=s2_speedups SEED=2`) before you conclude anything.
 
 ```bash
 gh pr merge 29 -R Sllambias/asparagus --merge
@@ -440,9 +446,9 @@ compare_steps s4_preterm s6_bigfomo ${FP_RTOL:+--rtol $FP_RTOL}
 compare_steps s4_preterm s6_early ${FP_RTOL:+--rtol $FP_RTOL}
 compare_steps b0_bigfomo_a s6_bigfomo ${B_RTOL:+--rtol $B_RTOL}
 python compare_runs.py pair $VERIFY_WORK/results/b0_bigfomo_a/B2 $VERIFY_WORK/results/s6_bigfomo/B2 --rtol 1e-3
-for check in R1 R2 R3 R4; do band_check $check s6_bigfomo_seed1 s0_main_seed1 s0_main_seed2; done
-band_check R3 s6_early_seed1 s0_main_seed1 s0_main_seed2
-band_check R5 s6_bigfomo_seed1 b0_bigfomo_seed1 b0_bigfomo_seed2
+for check in R1 R2 R3 R4; do band_check $check s6_bigfomo_seed1 s0_main_seed{1,2,3,4}; done
+band_check R3 s6_early_seed1 s0_main_seed{1,2,3,4}
+band_check R5 s6_bigfomo_seed1 b0_bigfomo_seed{1,2,3,4}
 ```
 
 **Config diff against s4** (this is what the trial merge gave): only new keys, with the values s4 used, plus one
@@ -476,18 +482,19 @@ profiler warmup keys, `training.mask_patch_size`), and `benchmark: true` from #2
   fusion the 1-channel pretrained stem is rejected for its shape, and the 3-channel stem starts random. This happens
   at s0–s4 and in `s6_early`. s0's load log hides it, because its rejected-key lists are always empty. #117's log
   lists the stem under `Wrong shape`. With concat fusion, the stem loads.
-- **R1, R2, R4, and R3 in `s6_early`:** inside the s0 band. This is the training gate for #117. If one is just outside,
-  run seed 2 (`STEP=s6_bigfomo SEED=2`) before you conclude anything.
+- **R1, R2, R4, and R3 in `s6_early`:** inside the s0 band, apart from R2's two F1 rows (see F2 at s2). This is the
+  training gate for #117. If one is just outside, run seed 2 (`STEP=s6_bigfomo SEED=2`) before you conclude anything.
 - **R3 in `s6_bigfomo`:** shows what #117's concat fusion, together with the now-loaded stem, does to infarct
   classification. Like D2, decide whether that
   is wanted before #117 merges.
 - **B1, B3, B4, B5 against b0:** identical. The merge brings in only the public stack, and the B fingerprints run with
   compilation and `cudnn.benchmark` off. If B1 differs, check the `self_supervised.py` resolution (`reconstruct()`). If
   B3 or B4 differ, check `linear_probe_module.py` and `probe_setup.py`.
-- **B2 against b0:** the losses and all weights are identical. `val/dice` and the per-case test values can differ as
-  F2 did at s2 (#29's per-epoch dice and 4-patch sliding window), up to about 1e-3. The `pair ... --rtol 1e-3` above
-  checks that.
-- **R5:** inside the b0 band. This is the training gate for finetuning `fomo3M_Primus_B.ckpt` after the merge.
+- **B2 against b0:** the losses and all weights are identical. The F1 rows and the per-case test values differ as F2's
+  did at s2 (#29's per-epoch F1 and 4-patch sliding window), the test values by up to about 1e-3. The
+  `pair ... --rtol 1e-3` above checks that.
+- **R5:** inside the b0 band, apart from its two F1 rows: b0 averages F1 over batches, and s6 has #29's per-epoch F1.
+  This is the training gate for finetuning `fomo3M_Primus_B.ckpt` after the merge.
 - **D2 against s4:** shows what the layer-wise LR decay change does to the preterm model. Decide whether that is wanted
   before #117 merges.
 
@@ -590,7 +597,7 @@ Every check should be identical, including `fomo3M_Primus_B.ckpt` finetuned with
   probe get all 448 unchanged. The 3-modality early-fusion classifier gets 446, but not the stem (see F3 at s6).
 - `fomo3M_Primus_B.ckpt` (781,250 steps, 413 epochs) was loaded on CPU with #117's code into the networks B2/R5, B4 and
   B5 build. All 281 encoder tensors load unchanged. Only `mask_token` and the MAE decoder are left out. Forward passes
-  at 160³ work with 2 modalities (meningioma), 3 (infarct, 24,000 tokens for the probe) and 1 (brain age).
+  at 160³ work with 2 modalities (segmentation), 3 (infarct, 24,000 tokens for the probe) and 1 (brain age).
 - The public merge order was simulated in a scratch clone. Only #29's repair conflicts. The final `main` has the same
   files as the s4 tree that the smoke test ran.
 - CPU smoke tests on synthetic data at 64³, through `jobs/env.sh` and `jobs/checks.sh`, at s0 twice and at s4, with
@@ -605,5 +612,11 @@ Every check should be identical, including `fomo3M_Primus_B.ckpt` finetuned with
   to `$PBS_O_WORKDIR`, wrote `logs/fingerprint_<job number>.out`, and took GPU 2 from a `$PBS_GPUFILE` line
   `node17-gpu2`. Its F4 was bit-identical to the earlier s0 runs. The `#PBS` resource lines themselves were not
   submitted anywhere.
-- Not covered locally: the segmentation test (it needs real raw labels), GPU or bf16 numerics, the real datasets, and
-  running the B, R5 and D checks end to end. The H100 runs cover those.
+- The segmentation test on a local copy of SEG003_ISLES22_ADCDWI with its raw labels, with the s0 code:
+  - Each test case's own preprocessed label, sent through the test path (padding to 160 slices, reverse
+    preprocessing, the confusion matrix against the raw label), scores dice 1.000 on 6 cases. So predictions and raw
+    labels line up.
+  - F2 (64 × 64 × 160 patches, 6 steps, CPU) and F5_seg ran through `jobs/checks.sh` on a 2-case test split. F5_seg's
+    test of the F2 checkpoint matches F2's own test exactly.
+- Not covered locally: GPU or bf16 numerics, the real datasets at full size, and running the B, R5 and D checks end
+  to end. The H100 runs cover those.

@@ -1,7 +1,9 @@
 # @package _global_
-# ResEnc-B segmentation finetune on FOMO26 meningioma (FLAIR + DWI, so the 1-channel pretrained stem is repeated), cut
-# to about 2 H100 hours. Uses the recipe of projects/big_fomo/finetune/segmentation/full/resenc/b/isles.yaml with the
-# values the merge stack changes the defaults of pinned. The pretrained encoder comes from $PRETRAINED_CKPT.
+# R2: ResEnc-B segmentation finetune on ISLES22 stroke lesions (ADC + DWI, so the 1-channel pretrained stem is
+# repeated), cut to about 2.5 H100 hours. Uses the recipe of
+# projects/big_fomo/finetune/segmentation/full/resenc/b/isles.yaml (same task and split) with the values the merge
+# stack changes the defaults of pinned. The pretrained encoder comes from $PRETRAINED_CKPT. Not FOMO26 meningioma:
+# with this recipe its test dice stayed 0 at s0, so it could not show a change.
 defaults:
   - /core/base@
   - /default_finetune_seg@
@@ -9,7 +11,7 @@ defaults:
   - /hardware/h100@hardware
   - _self_
 
-task: SEG009_FOMO26_Meningioma
+task: SEG003_ISLES22_ADCDWI
 root: verify
 stem: ${oc.env:VERIFY_STEP}
 checkpoint_run_id:
@@ -26,8 +28,8 @@ model:
   ckpt_every_n_epoch: 5
 
 data:
-  train_split: split_80_10_10
-  test_split: TEST_80_10_10
+  train_split: split_40_10_50
+  test_split: TEST_40_10_50
   fold: 0
 
 training:
