@@ -209,6 +209,40 @@ def compare_entries(reference: Dict[str, Any], candidate: Dict[str, Any], rtol: 
     return len(shared), differing, max_abs
 
 
+def report_case_differences(reference: Dict[str, Any], candidate: Dict[str, Any], rtol: float, atol: float) -> None:
+    """The differing per-case values, grouped by their last two key parts (in segmentation: class and metric)."""
+    groups = {}
+    for key in sorted(set(reference) & set(candidate)):
+        reference_value = reference[key]
+        candidate_value = candidate[key]
+        if not (is_number(reference_value) and is_number(candidate_value)):
+            continue
+        if close(reference_value, candidate_value, rtol, atol):
+            continue
+        case, _, entry = key.rpartition(".")
+        case, _, group = case.rpartition(".")
+        name = f"{group}.{entry}"
+        if name not in groups:
+            groups[name] = {"cases": set(), "max_abs": 0.0, "max_relative": 0.0, "largest": ""}
+        found = groups[name]
+        found["cases"].add(case)
+        difference = abs(reference_value - candidate_value)
+        if difference > found["max_abs"]:
+            found["max_abs"] = difference
+            found["largest"] = f"{reference_value:.6g} -> {candidate_value:.6g}"
+        found["max_relative"] = max(found["max_relative"], relative_difference(reference_value, candidate_value))
+    print(f"  {'entry':28} {'cases':>6} {'max abs diff':>13} {'max rel diff':>13}  largest change")
+    for name, found in sorted(groups.items()):
+        print(
+            f"  {name:28} {len(found['cases']):6d} {found['max_abs']:13.3e} {found['max_relative']:13.3e}"
+            f"  {found['largest']}"
+        )
+    all_cases = set()
+    for found in groups.values():
+        all_cases |= found["cases"]
+    print(f"  {len(all_cases)} cases have a differing value")
+
+
 def compare_predictions(reference_dir: Path, candidate_dir: Path, rtol: float, atol: float) -> int:
     reference_summary, reference_cases = read_predictions(reference_dir)
     candidate_summary, candidate_cases = read_predictions(candidate_dir)
@@ -224,6 +258,8 @@ def compare_predictions(reference_dir: Path, candidate_dir: Path, rtol: float, a
         f"{new} new in the candidate (not counted), max abs diff {max_abs:.3e}"
     )
     failures += differing + missing
+    if differing:
+        report_case_differences(reference_cases, candidate_cases, rtol, atol)
     print("Test summary:")
     for key in sorted(set(reference_summary) | set(candidate_summary)):
         reference_value = reference_summary.get(key, "-")

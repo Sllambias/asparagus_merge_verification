@@ -5,6 +5,8 @@
 # STEP   names the runs and results (s0_main_a, s0_main_b, b0_bigfomo_a, s1_simplify, ...).
 # CODE   names the exported code to run (default: STEP without a trailing _a or _b).
 # CHECKS picks the checks (default: F1 F2 F3 F4 F5 T). Add D1 D2 where the DF data is, and B1-B5 at b0, s6 and s7.
+#        F5_seg, F5_cls and F5_reg run one part of F5.
+# SEG_INFERENCE_BATCH_SIZE=1 makes F5_seg run one sliding-window patch at a time (code from #29 on; default 4).
 # REFERENCE is the step whose F2, F3 and F4 checkpoints F5 tests (default: s0_main_a).
 # -V passes these variables (and the *_OVERRIDES ones) from the qsub shell to the job.
 # The job writes its output to logs/fingerprint_<job id>.out. Torque's own asp_fingerprint.o<job id> in this folder only

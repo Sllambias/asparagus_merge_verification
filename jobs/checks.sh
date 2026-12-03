@@ -26,14 +26,44 @@ check_F5() {
     # Tests the checkpoints that F2, F3 and F4 trained at $REFERENCE with this step's code. test_cls also tests
     # regression checkpoints, because it builds the module the checkpoint's config names.
     local failed=0
-    test_reference F5_seg test_seg F2 || failed=1
-    test_reference F5_cls test_cls F3 || failed=1
-    test_reference F5_reg test_cls F4 || failed=1
+    check_F5_seg || failed=1
+    check_F5_cls || failed=1
+    check_F5_reg || failed=1
     return $failed
 }
 
+check_F5_seg() {
+    # SEG_INFERENCE_BATCH_SIZE sets how many sliding-window patches the test runs at once. Only code from #29 on has
+    # the option (default 4). With 1 it runs them one at a time, as before #29.
+    test_reference F5_seg test_seg F2 ${SEG_INFERENCE_BATCH_SIZE:+inference_batch_size=$SEG_INFERENCE_BATCH_SIZE}
+}
+
+check_F5_cls() {
+    test_reference F5_cls test_cls F3
+}
+
+check_F5_reg() {
+    test_reference F5_reg test_cls F4
+}
+
+set_module_options() {
+    # set_module_options <config.yaml> <key=value>...: sets options of the Lightning module that a test script builds
+    # from a run's saved config
+    python - "$@" <<'EOF'
+import sys
+
+from omegaconf import OmegaConf
+
+path = sys.argv[1]
+options = ["lightning._lightning_module." + option for option in sys.argv[2:]]
+config = OmegaConf.merge(OmegaConf.load(path), OmegaConf.from_dotlist(options))
+OmegaConf.save(config, path)
+print("Set in", path + ":", " ".join(sys.argv[2:]))
+EOF
+}
+
 test_reference() {
-    # test_reference <check> <test script> <reference check>
+    # test_reference <check> <test script> <reference check> [<Lightning module option>=<value>...]
     local reference_run
     reference_run=$(cat "$VERIFY_WORK/results/$REFERENCE/$3/run_dir.txt") || return 1
     local test_task test_split
@@ -47,6 +77,9 @@ test_reference() {
     local copy=$ASPARAGUS_MODELS/reference_copies/$VERIFY_STEP/$1/run_id=$copy_id
     mkdir -p "$copy/checkpoints"
     cp -r "$reference_run/hydra" "$copy/"
+    if [ $# -gt 3 ]; then
+        set_module_options "$copy/hydra/config.yaml" "${@:4}" || return 1
+    fi
     ln -s "$reference_run/checkpoints/last.ckpt" "$copy/checkpoints/last.ckpt"
     # Run inside the copy, because Lightning writes lightning_logs to the current directory during the test
     (cd "$copy" && asp "$2" checkpoint_run_id="$copy_id" load_checkpoint_name=last.ckpt test_task="$test_task" \

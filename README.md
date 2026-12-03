@@ -286,10 +286,17 @@ python compare_runs.py pair $VERIFY_WORK/results/s0_main_seed1/R1 $VERIFY_WORK/r
   - F1, F3 and F4 are identical.
   - In F2, the losses and all weights are identical. `train/F1_1` and `val/F1_1` differ, because #29 computes F1 once
     per epoch over all voxels instead of averaging batches. The dice rows are a per-patch average either way, so they
-    match. The per-case test values can differ by up to about 1e-3, because sliding-window inference now runs 4
-    patches per batch. Check those with `python compare_runs.py pair .../s1_simplify/F2 .../s2_speedups/F2 --rtol 1e-3`,
-    which still lists the two F1 rows as FAIL.
-  - F5_seg behaves like F2's test. F5_cls and F5_reg are identical.
+    match.
+  - F2's and F5_seg's per-case test values differ, because sliding-window inference now runs 4 patches per batch. On
+    the GPU that changes the logits in their last bits and flips a few voxels at lesion edges. One voxel more in a small
+    lesion is a large relative change, so no tolerance separates this from a real regression. Instead, test the s0
+    checkpoints again with one patch per batch, as before #29. This must be identical to s0:
+    ```bash
+    STEP=s2_batch1 CODE=s2_speedups CHECKS=F5_seg SEG_INFERENCE_BATCH_SIZE=1 qsub jobs/fingerprint.sh
+    # when it finishes:
+    python compare_runs.py pair $VERIFY_WORK/results/s0_main_a/F5_seg $VERIFY_WORK/results/s2_batch1/F5_seg
+    ```
+  - F5_cls and F5_reg are identical.
   - D1, if run, is close but not identical (#29's fused AdamW and merged parameter groups for DINOv2).
   - R1–R4 are inside the s0 band, and the epoch time is lower. R2's `train/F1_1` and `val/F1_1` don't count (see F2).
     If another value is just outside, run seed 2 (`STEP=s2_speedups SEED=2`) before you conclude anything.
@@ -341,11 +348,18 @@ STEP=s4_preterm qsub jobs/fingerprint.sh       # add D1 D2 to CHECKS where the D
 # when it finishes:
 compare_steps s3_release s4_preterm ${FP_RTOL:+--rtol $FP_RTOL}
 compare_steps s0_main_a s4_preterm ${FP_RTOL:+--rtol $FP_RTOL}
+STEP=s4_batch1 CODE=s4_preterm CHECKS=F5_seg SEG_INFERENCE_BATCH_SIZE=1 qsub jobs/fingerprint.sh
+# when it finishes:
+python compare_runs.py pair $VERIFY_WORK/results/s0_main_a/F5_seg $VERIFY_WORK/results/s4_batch1/F5_seg
 ```
 
 - **Config diff:** none. `verify/fingerprint/finetune_cls_ultradino_preterm` now resolves.
 - **Pass:**
-  - Every F check is identical to s3 and to s0.
+  - Every F check is identical to s3.
+  - Against s0, F1, F3, F4, F5_cls and F5_reg are identical. F2 and F5_seg differ for the reasons given at s2: F2 has
+    exactly 2 more differences than F5_seg (`train/F1_1` and `val/F1_1`), and its weights are identical.
+  - `s4_batch1`'s F5_seg, which runs one sliding-window patch per batch, is identical to s0's. This shows that the
+    batched inference is the whole difference along the public stack.
   - D1 is identical to s3 (`masked_vit()` initialises as before).
   - D2 has no earlier step to compare with. It becomes the reference for s6.
 
@@ -434,7 +448,9 @@ cd -
 export_code s6_bigfomo $INTERNAL_REPO big_fomo
 resolve_step s6_bigfomo && diff -r $VERIFY_WORK/resolved/s4_preterm $VERIFY_WORK/resolved/s6_bigfomo
 diff -r $VERIFY_WORK/resolved/b0_bigfomo $VERIFY_WORK/resolved/s6_bigfomo
-STEP=s6_bigfomo CHECKS="F1 F2 F3 F4 F5 T B1 B2 B3 B4 B5" qsub jobs/fingerprint.sh     # add D1 D2 where the DF data is
+# B2 tests one sliding-window patch at a time, as b0 does (see B2 below)
+B2_OVERRIDES="++lightning._lightning_module.inference_batch_size=1" \
+    STEP=s6_bigfomo CHECKS="F1 F2 F3 F4 F5 T B1 B2 B3 B4 B5" qsub jobs/fingerprint.sh     # add D1 D2 where the DF data is
 STEP=s6_bigfomo SEED=1 CHECKS="R1 R2 R3 R4 R5" qsub jobs/training.sh
 # The ResEnc classifier with public asparagus' early fusion, for comparison with s4 (see F3 below):
 export F3_OVERRIDES="model._cls_net.fusion_mode=none" R3_OVERRIDES="model._cls_net.fusion_mode=none"
@@ -445,7 +461,6 @@ unset F3_OVERRIDES R3_OVERRIDES
 compare_steps s4_preterm s6_bigfomo ${FP_RTOL:+--rtol $FP_RTOL}
 compare_steps s4_preterm s6_early ${FP_RTOL:+--rtol $FP_RTOL}
 compare_steps b0_bigfomo_a s6_bigfomo ${B_RTOL:+--rtol $B_RTOL}
-python compare_runs.py pair $VERIFY_WORK/results/b0_bigfomo_a/B2 $VERIFY_WORK/results/s6_bigfomo/B2 --rtol 1e-3
 for check in R1 R2 R3 R4; do band_check $check s6_bigfomo_seed1 s0_main_seed{1,2,3,4}; done
 band_check R3 s6_early_seed1 s0_main_seed{1,2,3,4}
 band_check R5 s6_bigfomo_seed1 b0_bigfomo_seed{1,2,3,4}
@@ -490,9 +505,9 @@ profiler warmup keys, `training.mask_patch_size`), and `benchmark: true` from #2
 - **B1, B3, B4, B5 against b0:** identical. The merge brings in only the public stack, and the B fingerprints run with
   compilation and `cudnn.benchmark` off. If B1 differs, check the `self_supervised.py` resolution (`reconstruct()`). If
   B3 or B4 differ, check `linear_probe_module.py` and `probe_setup.py`.
-- **B2 against b0:** the losses and all weights are identical. The F1 rows and the per-case test values differ as F2's
-  did at s2 (#29's per-epoch F1 and 4-patch sliding window), the test values by up to about 1e-3. The
-  `pair ... --rtol 1e-3` above checks that.
+- **B2 against b0:** fails only `train/F1_1` and `val/F1_1` (#29's per-epoch F1, see F2 at s2). The losses, all
+  weights and every per-case test value are identical. The override above makes s6 test one patch at a time, as b0's
+  code does. Without it the test values would differ as F2's do at s2. The option only changes testing.
 - **R5:** inside the b0 band, apart from its two F1 rows: b0 averages F1 over batches, and s6 has #29's per-epoch F1.
   This is the training gate for finetuning `fomo3M_Primus_B.ckpt` after the merge.
 - **D2 against s4:** shows what the layer-wise LR decay change does to the preterm model. Decide whether that is wanted
