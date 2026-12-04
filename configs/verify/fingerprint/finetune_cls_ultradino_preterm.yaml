@@ -21,8 +21,11 @@ training:
   epochs: 6
   decoder_warmup_epochs: 2
   warmup_epochs: 2
+  # finetune_cls/reg read limit_* before the accumulation PR and *_per_epoch_per_device after it
   limit_train_batches: 40
   limit_val_batches: 10
+  train_batches_per_epoch_per_device: 40
+  val_batches_per_epoch_per_device: 10
   check_val_every_n_epoch: 1
   seed: 1
 

@@ -33,8 +33,11 @@ training:
   epochs: 50
   batch_size: 2
   warmup_epochs: 5
+  # finetune_cls/reg read limit_* before the accumulation PR and *_per_epoch_per_device after it
   limit_train_batches: 250
   limit_val_batches: 50
+  train_batches_per_epoch_per_device: 250
+  val_batches_per_epoch_per_device: 50
   target_size: [128, 128, 128]
   check_val_every_n_epoch: 5
   accumulate_grad_batches: 1

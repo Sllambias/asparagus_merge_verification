@@ -448,18 +448,23 @@ cd -
 export_code s6_bigfomo $INTERNAL_REPO big_fomo
 resolve_step s6_bigfomo && diff -r $VERIFY_WORK/resolved/s4_preterm $VERIFY_WORK/resolved/s6_bigfomo
 diff -r $VERIFY_WORK/resolved/b0_bigfomo $VERIFY_WORK/resolved/s6_bigfomo
-# B2 tests one sliding-window patch at a time, as b0 does (see B2 below)
-B2_OVERRIDES="++lightning._lightning_module.inference_batch_size=1" \
-    STEP=s6_bigfomo CHECKS="F1 F2 F3 F4 F5 T B1 B2 B3 B4 B5" qsub jobs/fingerprint.sh     # add D1 D2 where the DF data is
+STEP=s6_bigfomo CHECKS="F1 F2 F3 F4 F5 T B1 B2 B3 B4 B5" qsub jobs/fingerprint.sh     # add D1 D2 where the DF data is
 STEP=s6_bigfomo SEED=1 CHECKS="R1 R2 R3 R4 R5" qsub jobs/training.sh
 # The ResEnc classifier with public asparagus' early fusion, for comparison with s4 (see F3 below):
 export F3_OVERRIDES="model._cls_net.fusion_mode=none" R3_OVERRIDES="model._cls_net.fusion_mode=none"
 STEP=s6_early CODE=s6_bigfomo CHECKS=F3 qsub jobs/fingerprint.sh
 STEP=s6_early CODE=s6_bigfomo SEED=1 CHECKS=R3 qsub jobs/training.sh
 unset F3_OVERRIDES R3_OVERRIDES
+# F2 and F3 without weight decay at s4 and s6, so #117's no-decay groups change nothing (see F2 below):
+NOWD="++lightning._lightning_module.weight_decay=0"
+F2_OVERRIDES="$NOWD" F3_OVERRIDES="$NOWD" STEP=s4_nowd CODE=s4_preterm CHECKS="F2 F3" qsub jobs/fingerprint.sh
+F2_OVERRIDES="$NOWD" STEP=s6_nowd CODE=s6_bigfomo CHECKS=F2 qsub jobs/fingerprint.sh
+F3_OVERRIDES="$NOWD model._cls_net.fusion_mode=none" STEP=s6_early_nowd CODE=s6_bigfomo CHECKS=F3 qsub jobs/fingerprint.sh
 # when they finish:
 compare_steps s4_preterm s6_bigfomo ${FP_RTOL:+--rtol $FP_RTOL}
 compare_steps s4_preterm s6_early ${FP_RTOL:+--rtol $FP_RTOL}
+compare_steps s4_nowd s6_nowd           # F2 must PASS
+compare_steps s4_nowd s6_early_nowd     # F3 must PASS
 compare_steps b0_bigfomo_a s6_bigfomo ${B_RTOL:+--rtol $B_RTOL}
 for check in R1 R2 R3 R4; do band_check $check s6_bigfomo_seed1 s0_main_seed{1,2,3,4}; done
 band_check R3 s6_early_seed1 s0_main_seed{1,2,3,4}
@@ -489,9 +494,13 @@ profiler warmup keys, `training.mask_patch_size`), and `benchmark: true` from #2
   keeps its early fusion here. #117's new label-metric outputs are listed as `new` and not counted. If this fails, the
   network or inference code changed. For example, #117 builds the ResEnc encoder from its own copy instead of
   gardening_tools'.
-- **F1, F2, F4, and F3 in `s6_early`:** these differ, because #117 gives biases and norm weights no weight decay. At
-  3e-5 the drift should stay small: the first epoch close (relative differences around 1e-3), then growing slowly. If
-  epoch 0 is already far off, random initialisation changed. Look at `first over` in the reports.
+- **F1 and F4:** identical, even though #117 gives biases and norm weights no weight decay. AdamW's decay step
+  changes each weight by learning rate × 3e-5 of its value, and in float32 that rounds away completely below a
+  learning rate of about 1e-3. F1 trains at 1e-4 and F4 at 3e-5, so the decay never changed their weights.
+- **F2, and F3 in `s6_early`:** these differ against s4, because they train at 1e-3, where the decay does change the
+  weights. Training is chaotic, so these differences grow. The `_nowd` runs turn weight decay off at s4 and at s6, and
+  then F2 and F3 must be identical: weights, metrics and every per-case test value. If they are not, look at
+  `first over`. A difference in epoch 0 means initialisation or checkpoint loading changed.
 - **F3 in `s6_bigfomo`:** not comparable with s4, because the network changed (concat fusion). It only has to finish.
   It also starts from a different stem. Public's `ResidualEncoderUNetCLSREG` has no `stem_weight_name`, so with early
   fusion the 1-channel pretrained stem is rejected for its shape, and the 3-channel stem starts random. This happens
@@ -505,9 +514,10 @@ profiler warmup keys, `training.mask_patch_size`), and `benchmark: true` from #2
 - **B1, B3, B4, B5 against b0:** identical. The merge brings in only the public stack, and the B fingerprints run with
   compilation and `cudnn.benchmark` off. If B1 differs, check the `self_supervised.py` resolution (`reconstruct()`). If
   B3 or B4 differ, check `linear_probe_module.py` and `probe_setup.py`.
-- **B2 against b0:** fails only `train/F1_1` and `val/F1_1` (#29's per-epoch F1, see F2 at s2). The losses, all
-  weights and every per-case test value are identical. The override above makes s6 test one patch at a time, as b0's
-  code does. Without it the test values would differ as F2's do at s2. The option only changes testing.
+- **B2 against b0:** the losses, all weights and every per-case test value are identical. Only `train/F1_1` and
+  `val/F1_1` may differ (#29's per-epoch F1, see F2 at s2). `check_B2` tests one sliding-window patch at a time
+  wherever the code has `inference_batch_size`, as b0's code always does. Without that the test values would differ as
+  F2's do at s2. `environment.txt` in the step's results lists the `*_OVERRIDES` the job received.
 - **R5:** inside the b0 band, apart from its two F1 rows: b0 averages F1 over batches, and s6 has #29's per-epoch F1.
   This is the training gate for finetuning `fomo3M_Primus_B.ckpt` after the merge.
 - **D2 against s4:** shows what the layer-wise LR decay change does to the preterm model. Decide whether that is wanted

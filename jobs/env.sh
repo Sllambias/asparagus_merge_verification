@@ -179,6 +179,10 @@ record_environment() {
         echo "driver: $(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)"
         python -c "import torch; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'cudnn', torch.backends.cudnn.version())"
         python -c "import torch; p = torch.cuda.get_device_properties(0); print('gpu', p.name, p.total_memory // 2**20, 'MiB')" 2>/dev/null
+        # The options the job received from the qsub shell, to check that -V passed them
+        echo "CHECKS: ${CHECKS:-<not set>}"
+        env | grep -E '^[A-Z0-9]+_OVERRIDES=|^SEG_INFERENCE_BATCH_SIZE=|^REFERENCE=|^SEED=' | sort || true
     } > "$dest/environment.txt"
+    cat "$dest/environment.txt"
     pip freeze 2>/dev/null | grep -v -i '^-e\|asparagus' > "$dest/pip_freeze.txt"
 }

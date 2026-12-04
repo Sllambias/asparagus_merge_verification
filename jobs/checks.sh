@@ -105,7 +105,14 @@ check_B1() {
 check_B2() {
     # TIMM_FUSED_ATTN=0: timm's Eva computes attention with plain matmuls, not Flash, whose backward is not
     # deterministic in warn mode. B2 cannot run strict (see its config). Grad checkpointing keeps the memory in bounds.
-    TIMM_FUSED_ATTN=0 asp finetune_seg --config-name=verify/bigfomo/finetune_seg_primus_b ${VERIFY_OVERRIDES:-} ${B2_OVERRIDES:-} \
+    # The test runs one sliding-window patch at a time at every step, so s6 and s7 compare exactly with b0. b0's code
+    # has no inference_batch_size and always runs one patch.
+    local one_patch=""
+    if grep -q inference_batch_size "$PYTHONPATH/asparagus/modules/lightning_modules/segmentation_module.py"; then
+        one_patch="++lightning._lightning_module.inference_batch_size=1"
+    fi
+    TIMM_FUSED_ATTN=0 asp finetune_seg --config-name=verify/bigfomo/finetune_seg_primus_b $one_patch \
+        ${VERIFY_OVERRIDES:-} ${B2_OVERRIDES:-} \
         && collect B2 "$(latest_run finetune_seg)"
 }
 
