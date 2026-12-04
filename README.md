@@ -507,7 +507,10 @@ profiler warmup keys, `training.mask_patch_size`), and `benchmark: true` from #2
   at s0–s4 and in `s6_early`. s0's load log hides it, because its rejected-key lists are always empty. #117's log
   lists the stem under `Wrong shape`. With concat fusion, the stem loads.
 - **R1, R2, R4, and R3 in `s6_early`:** inside the s0 band, apart from R2's two F1 rows (see F2 at s2). This is the
-  training gate for #117. If one is just outside, run seed 2 (`STEP=s6_bigfomo SEED=2`) before you conclude anything.
+  training gate for #117. Even with unchanged code, each value lands outside a 4-seed band about 6% of the time, so
+  one or two of the dozen or more values R3 reports landing outside is normal. When a value is outside, run seed 2 (`STEP=s6_bigfomo SEED=2`, or
+  `STEP=s6_early` with the `R3_OVERRIDES` above). The gate fails only if the same value is outside in the same
+  direction on both seeds. The exact test of #117's classifier code is F3 in `s6_early_nowd`.
 - **R3 in `s6_bigfomo`:** shows what #117's concat fusion, together with the now-loaded stem, does to infarct
   classification. Like D2, decide whether that
   is wanted before #117 merges.
